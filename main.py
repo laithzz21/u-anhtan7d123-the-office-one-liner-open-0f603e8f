@@ -1,60 +1,45 @@
 #!/usr/bin/env python3
-"""Write the entry for The Office One-Liner."""
-
+"""Write the office one-liner to the configured output folder."""
 import os
 import sys
 from pathlib import Path
 
-ENTRY = (
+OFFICE_LINE = (
     "Our office chairs reveal the real hierarchy: senior staff glide, "
-    "while the rest of us slowly sink and keep nodding through serious "
-    "conversations."
+    "while the rest of us slowly sink and keep nodding through serious conversations."
 )
-MIN_CHARS = 1
-MAX_CHARS = 280
+CHAR_CAP = 280
 
-
-def validate(text: str) -> None:
-    """Enforce the competition's length and one-line gates."""
+def check_line(text):
+    if not text.strip():
+        raise ValueError("entry must not be blank")
     if text != text.strip():
         raise ValueError("entry must not have surrounding whitespace")
-    if not MIN_CHARS <= len(text) <= MAX_CHARS:
-        raise ValueError(
-            f"entry is {len(text)} characters; gate is {MIN_CHARS}-{MAX_CHARS}"
-        )
+    if len(text) > CHAR_CAP:
+        raise ValueError(f"entry has {len(text)} chars; cap is {CHAR_CAP}")
     if "\n" in text or "\r" in text:
-        raise ValueError("entry must be a single line")
+        raise ValueError("entry must stay on one line")
 
-
-def output_path() -> Path:
-    """Prefer the configured output directory, then /output, then local."""
+def pick_destination():
+    # A configured output folder wins, since the repo may be read-only.
     configured = os.environ.get("MAKEFUN_OUTPUT_DIR")
     if configured:
         return Path(configured) / "entry.txt"
-    default = Path("/output")
-    if default.is_dir():
-        return default / "entry.txt"
+    fallback_dir = Path("/output")
+    if fallback_dir.is_dir():
+        return fallback_dir / "entry.txt"
     return Path(__file__).resolve().parent / "entry.txt"
 
-
-def write_verified(path: Path, payload: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(payload, encoding="utf-8", newline="\n")
-    if path.read_text(encoding="utf-8") != payload:
-        raise OSError(f"read-back verification failed for {path}")
-
-
-def main() -> int:
-    validate(ENTRY)
-    payload = ENTRY + "\n"
-    target = output_path()
-    write_verified(target, payload)
-    beside = Path(__file__).resolve().parent / "entry.txt"
-    if beside.resolve() != target.resolve():
-        write_verified(beside, payload)
+def main():
+    check_line(OFFICE_LINE)
+    payload = OFFICE_LINE + "\n"
+    target = pick_destination()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(payload, encoding="utf-8")
+    if target.read_text(encoding="utf-8") != payload:
+        raise RuntimeError("read-back did not match payload")
     sys.stdout.write(payload)
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
